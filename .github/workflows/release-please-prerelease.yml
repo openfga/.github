@@ -314,12 +314,18 @@ jobs:
               echo "::warning::No auto-generated notes for $TAG_NAME - using changelog notes only."
             fi
 
+            # Source archive of the tag, attached to the release (see release-please.yml).
+            ARCHIVE_NAME="${REPO#*/}-${TAG_NAME//\//-}"
+            ARCHIVE="${RUNNER_TEMP}/${ARCHIVE_NAME}.tar.gz"
+            git archive --format=tar.gz --prefix="${ARCHIVE_NAME}/" -o "$ARCHIVE" "$TAG_NAME"
+
             # Always a pre-release.
             if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
               gh release edit "$TAG_NAME" --repo "$REPO" \
                 --title "$TAG_NAME" --notes "$NOTES" --draft --prerelease
+              gh release upload "$TAG_NAME" "$ARCHIVE" --repo "$REPO" --clobber
             else
-              gh release create "$TAG_NAME" --repo "$REPO" \
+              gh release create "$TAG_NAME" "$ARCHIVE" --repo "$REPO" \
                 --title "$TAG_NAME" --notes "$NOTES" --draft --prerelease
             fi
 
