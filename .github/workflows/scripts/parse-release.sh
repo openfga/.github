@@ -17,6 +17,12 @@
 #   parse-release.sh changelog-notes <changelog-path> <version>
 #     → prints the release notes section for the given version
 #       falls back to "Release <version>" if no section found
+#
+#   parse-release.sh source-archive <owner/repo> <tag> <dir>
+#     → writes a gzipped git archive of <tag> to <dir>/<name>.tar.gz, with
+#       its files under <name>/, and prints the archive path. <name> is the
+#       repository name and the tag, with "/" in the tag replaced by "-"
+#       (e.g. openfga/go-sdk + pkg/go/v1.2.3 → go-sdk-pkg-go-v1.2.3).
 set -euo pipefail
 
 cmd="${1:-}"
@@ -67,8 +73,18 @@ case "$cmd" in
     fi
     ;;
 
+  source-archive)
+    repo="$1"
+    tag="$2"
+    dir="$3"
+
+    name="${repo#*/}-${tag//\//-}"
+    git archive --format=tar.gz --prefix="${name}/" -o "${dir}/${name}.tar.gz" "$tag"
+    echo "${dir}/${name}.tar.gz"
+    ;;
+
   *)
-    echo "Usage: $0 {manifest-diff|changelog-notes} ..." >&2
+    echo "Usage: $0 {manifest-diff|changelog-notes|source-archive} ..." >&2
     exit 2
     ;;
 esac

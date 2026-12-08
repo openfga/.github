@@ -261,6 +261,33 @@ else
 fi
 
 #####################################################################
+# source-archive
+#####################################################################
+echo
+echo "=== source-archive ==="
+
+git_repo="$TMP/repo"
+git init -q "$git_repo"
+echo "hello" >"$git_repo/README.md"
+git -C "$git_repo" add README.md
+git -C "$git_repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false \
+  commit -q -m "initial"
+git -C "$git_repo" -c user.name=test -c user.email=test@example.com -c tag.gpgsign=false \
+  tag -a v1.2.3 -m "Release v1.2.3"
+git -C "$git_repo" -c user.name=test -c user.email=test@example.com -c tag.gpgsign=false \
+  tag -a pkg/go/v0.1.0 -m "Release pkg/go/v0.1.0"
+
+out=$(cd "$git_repo" && "$PARSE" source-archive openfga/go-sdk v1.2.3 "$TMP")
+assert_eq "archive is named after the repo and tag" "$TMP/go-sdk-v1.2.3.tar.gz" "$out"
+assert_contains "files sit under the archive name" "go-sdk-v1.2.3/README.md" "$(tar -tzf "$out")"
+assert_eq "archive records the tagged commit" \
+  "$(git -C "$git_repo" rev-parse 'v1.2.3^{commit}')" \
+  "$(gzip -dc "$out" | git get-tar-commit-id)"
+
+out=$(cd "$git_repo" && "$PARSE" source-archive openfga/language pkg/go/v0.1.0 "$TMP")
+assert_eq "slashes in a component tag become dashes" "$TMP/language-pkg-go-v0.1.0.tar.gz" "$out"
+
+#####################################################################
 # summary
 #####################################################################
 echo

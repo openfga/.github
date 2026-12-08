@@ -317,9 +317,8 @@ jobs:
             fi
 
             # Source archive of the tag, attached to the release (see release-please.yml).
-            ARCHIVE_NAME="${REPO#*/}-${TAG_NAME//\//-}"
-            ARCHIVE="${RUNNER_TEMP}/${ARCHIVE_NAME}.tar.gz"
-            git archive --format=tar.gz --prefix="${ARCHIVE_NAME}/" -o "$ARCHIVE" "$TAG_NAME"
+            ARCHIVE=$(bash .shared-ci/.github/workflows/scripts/parse-release.sh \
+              source-archive "$REPO" "$TAG_NAME" "$RUNNER_TEMP")
 
             # Always a pre-release.
             if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then

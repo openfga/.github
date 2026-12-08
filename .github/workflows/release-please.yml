@@ -387,9 +387,8 @@ jobs:
             # Source archive of the tag, attached to the release. GitHub attests
             # the assets of immutable releases, and Scorecard's Signed-Releases
             # check skips releases that have no assets.
-            ARCHIVE_NAME="${REPO#*/}-${TAG_NAME//\//-}"
-            ARCHIVE="${RUNNER_TEMP}/${ARCHIVE_NAME}.tar.gz"
-            git archive --format=tar.gz --prefix="${ARCHIVE_NAME}/" -o "$ARCHIVE" "$TAG_NAME"
+            ARCHIVE=$(bash .shared-ci/.github/workflows/scripts/parse-release.sh \
+              source-archive "$REPO" "$TAG_NAME" "$RUNNER_TEMP")
 
             # Create the GitHub release as a draft. It is undrafted by the SDK's
             # publish workflow only after a successful publish.
