@@ -256,7 +256,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO:     ${{ github.repository }}
-          TARGET:   ${{ inputs.base-branch }}
         run: |
           RELEASES='${{ steps.parse-release.outputs.releases }}'
 
@@ -282,12 +281,15 @@ jobs:
             NOTES=$(bash .shared-ci/.github/workflows/scripts/parse-release.sh \
               changelog-notes "$CHANGELOG" "$VERSION")
 
+            # Signed tag, pushed last (see release-please.yml).
+            PUSH_TAG=false
             if git rev-parse "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
               echo "Tag $TAG_NAME already exists - skipping tag creation."
             else
               git tag -s "$TAG_NAME" -m "Release ${TAG_NAME}"
-              git push origin "$TAG_NAME"
+              PUSH_TAG=true
             fi
+            TAG_COMMIT=$(git rev-parse "${TAG_NAME}^{commit}")
 
             git fetch --tags --quiet origin || true
             PREV_TAG=$(git tag --list "$TAG_GLOB" --sort=-v:refname \
@@ -296,7 +298,7 @@ jobs:
 
             GEN_PAYLOAD=$(jq -nc \
               --arg tag "$TAG_NAME" \
-              --arg target "$TARGET" \
+              --arg target "$TAG_COMMIT" \
               --arg prev "$PREV_TAG" \
               '{tag_name: $tag, target_commitish: $target}
                 + (if $prev != "" then {previous_tag_name: $prev} else {} end)')
@@ -325,8 +327,12 @@ jobs:
                 --title "$TAG_NAME" --notes "$NOTES" --draft --prerelease
               gh release upload "$TAG_NAME" "$ARCHIVE" --repo "$REPO" --clobber
             else
-              gh release create "$TAG_NAME" "$ARCHIVE" --repo "$REPO" \
+              gh release create "$TAG_NAME" "$ARCHIVE" --repo "$REPO" --target "$TAG_COMMIT" \
                 --title "$TAG_NAME" --notes "$NOTES" --draft --prerelease
+            fi
+
+            if [[ "$PUSH_TAG" == "true" ]]; then
+              git push origin "$TAG_NAME"
             fi
 
             echo "::endgroup::"
