@@ -278,13 +278,16 @@ jobs:
       # parse-release.sh lives in this shared repo (openfga/.github), but the
       # checkout above pulled the *caller* SDK repo. Check out the shared repo
       # into a subdirectory so the helper script is available at runtime.
+      # job.workflow_sha is the commit of this workflow file, so the helper is
+      # always the one the caller pinned rather than whatever is on main.
       - name: Checkout shared release scripts
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          repository:  openfga/.github
-          ref:         main
+          repository:  ${{ job.workflow_repository }}
+          ref:         ${{ job.workflow_sha }}
           path:        .shared-ci
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Detect released package from manifest diff
         id: parse-release
