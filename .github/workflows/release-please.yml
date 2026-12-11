@@ -334,14 +334,17 @@ jobs:
             NOTES=$(bash .shared-ci/.github/workflows/scripts/parse-release.sh \
               changelog-notes "$CHANGELOG" "$VERSION")
 
-            # Create the GPG-signed tag (skip if it already exists) and push it.
-            # The push triggers the SDK's publish workflow.
+            # Create the GPG-signed tag (skip if it already exists). It is pushed
+            # last, once the draft release and its archive exist, because the push
+            # triggers the SDK's publish workflow, which undrafts the release.
+            PUSH_TAG=false
             if git rev-parse "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
               echo "Tag $TAG_NAME already exists — skipping tag creation."
             else
               git tag -s "$TAG_NAME" -m "Release ${TAG_NAME}"
-              git push origin "$TAG_NAME"
+              PUSH_TAG=true
             fi
+            TAG_COMMIT=$(git rev-parse "${TAG_NAME}^{commit}")
 
             # Find the previous tag so the auto-generated notes only cover
             # commits since the last release.
@@ -357,7 +360,7 @@ jobs:
             # auto-detect a sensible baseline.
             GEN_PAYLOAD=$(jq -nc \
               --arg tag "$TAG_NAME" \
-              --arg target "main" \
+              --arg target "$TAG_COMMIT" \
               --arg prev "$PREV_TAG" \
               '{tag_name: $tag, target_commitish: $target}
                 + (if $prev != "" then {previous_tag_name: $prev} else {} end)')
@@ -381,6 +384,12 @@ jobs:
               PRERELEASE_FLAG=(--prerelease)
             fi
 
+            # Source archive of the tag, attached to the release. GitHub attests
+            # the assets of immutable releases, and Scorecard's Signed-Releases
+            # check skips releases that have no assets.
+            ARCHIVE=$(bash .shared-ci/.github/workflows/scripts/parse-release.sh \
+              source-archive "$REPO" "$TAG_NAME" "$RUNNER_TEMP")
+
             # Create the GitHub release as a draft. It is undrafted by the SDK's
             # publish workflow only after a successful publish.
             if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
@@ -390,12 +399,18 @@ jobs:
                 --title "$TAG_NAME" \
                 --notes "$NOTES" \
                 --draft "${PRERELEASE_FLAG[@]}"
+              gh release upload "$TAG_NAME" "$ARCHIVE" --repo "$REPO" --clobber
             else
-              gh release create "$TAG_NAME" \
+              gh release create "$TAG_NAME" "$ARCHIVE" \
                 --repo "$REPO" \
+                --target "$TAG_COMMIT" \
                 --title "$TAG_NAME" \
                 --notes "$NOTES" \
                 --draft "${PRERELEASE_FLAG[@]}"
+            fi
+
+            if [[ "$PUSH_TAG" == "true" ]]; then
+              git push origin "$TAG_NAME"
             fi
 
             echo "::endgroup::"
